@@ -1,15 +1,15 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org"
-      xmlns:layout="https://www.ultraq.net.nz/thymeleaf/layout"> <!-- 타입리프와 레이아웃용 코드 필수 -->
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout">  <!--타입리프와 레이아웃용 코드 필수 -->
+
 <head>
     <meta charset="utf-8" />
-
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
     <meta name="description" content="" />
     <meta name="author" content="" />
     <title>Simple Sidebar - Start Bootstrap Template</title>
     <!-- Favicon-->
-    <link rel="icon" type="image/x-icon" th:href="@{assets/favicon.ico}" />
+    <link rel="icon" type="image/x-icon" th:href="@{/assets/favicon.ico}" />
     <!-- Core theme CSS (includes Bootstrap)-->
     <link th:href="@{/css/styles.css}" rel="stylesheet" />
 </head>
@@ -52,8 +52,8 @@
             </div>
         </nav>
         <!-- Page content-->
-
         <div class="container-fluid" layout:fragment="content">
+
         </div>
     </div>
 </div>
@@ -62,8 +62,7 @@
 <!-- Core theme JS-->
 <!--<script src="js/scripts.js"></script>-->
 <th:block layout:fragment="script">
-    <!-- JAVA SCRIPT 영역-->
-
+    <!--자바 스크립트 영역-->
 </th:block>
 </body>
 </html>

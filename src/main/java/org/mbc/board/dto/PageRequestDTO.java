@@ -1,6 +1,5 @@
 package org.mbc.board.dto;
 
-
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -13,75 +12,75 @@ import org.springframework.data.domain.Sort;
 import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
 
+
 @Data
-@Builder // Setter 없이 Builder 패턴을 사용, @AllArgs~, @NoArgs~ 필수
+@Builder // 세터를 사용하지 않고 빌터 페턴을 사용 아래 2개 어너노테이션 필수
 @AllArgsConstructor
 @NoArgsConstructor
 @Log4j2
 public class PageRequestDTO {
-    //Paging 처리에 요청용 (front에서 요청이 오면 동작)
-    //Paging에 관련된 정보 (Page,size ...), 검색종류 (types -> generic으로 제목 t, 내용c, 작성자w), 키워드(검색 단어)
+    // 페이징 처리에 요청용 (프론트에서 요청이오면 동작)
+    // 페이징에 관련된 정보(page,size), 검색 종류(types-> 제목t, 내용c, 작성자w), 키워드(검색단어) 처리용
 
-    @Builder.Default // Builder 시작 시 초기값이 들어감
-    private int page = 1;
+    @Builder.Default // 빌터페턴시작시 초기값이 들어감.
+    private int page = 1;  // 첫페이지
 
-    @Builder.Default // Builder 시작 시 초기 게시물 개수 들어감
-    private int size = 10;
+    @Builder.Default
+    private int size = 5; // 게시물 수
 
-    private String type; // t, c, w (다중 검색용)
+    private String type ;  // t, c, w , t c, t w ,t w c  ..... (다중검색용)
 
-    private String keyword; //form 박스에 검색 내용
+    private String keyword ;  // 폼박스에 검색 내용
 
-    private String link; // front에 Paging 번호 클릭 시 처리되는 문자열
-    // ex) list?page=3&type=w&keyword=kww
+    private String link;  // 프론트에 페이징번호 클릭시 처리되는 문자열
+    // list?page=3&type=w&keyword=kkw
 
-    public String getLink() {
+    public String getLink(){
 
-        if (link == null) {
+        if(link == null){
+            StringBuilder builder = new StringBuilder(); // String + 연산자로 사용하면 객체가 많이생김
+            // 이를 해결하기 위한 기법
 
-            StringBuilder builder = new StringBuilder();
-            // String타입에 + 연산자로 link를 작성하면 객체가 많이 생겨서 메모리 이용이 늘어남
-            // StringBuilder는 이를 해결 하기 위한 방식.
             builder.append("page=" + this.page); // page=1
             builder.append("&size=" + this.size); // page=1&size=10
 
-            if (type != null && type.length() > 0) {
+            if(type != null && type.length() >0 ){
                 // 타입이 있을 때
-                builder.append("&type=" + type); // page=1&size=10&type=??
+                builder.append("&type=" + type); // page=1&size=10&type=???
 
-            } //if문 종료 (type있을 때)
+            } // 타입이 있을 때 if문 종료
 
-            if (keyword != null) { // 검색어가 있을 때
+            if(keyword != null){
                 try {
-                    builder.append("&keyword=" + URLEncoder.encode(keyword, "UTF-8"));
-                } catch (UnsupportedEncodingException e) {
+                    builder.append("&keyword=" + URLEncoder.encode(keyword,"UTF-8"));
+                    // page=1&size=10&type=???&keyword=????
+                }catch (UnsupportedEncodingException e){
                     log.info(e.getStackTrace());
-                    log.info("UTF-8 처리중 오류 발생");
-                }
-            }
-        }
-        link = builder().toString();
+                    log.info("UTF-8 처리중 오류발생");
+                } // try문 종료
+            } // 키워드 if문 종료
+            link = builder().toString(); // 최종 결과물이 문자열로 변환되어 link에 저장
+        } // if 문 종료
+        return link; // page=1&size=10&type=???&keyword=????
 
-        return link;
-    }
+    }// 메서드 종료
 
 
-    // 추가 method
+    // 추가메서드 
     public String[] getTypes(){
-        // front에서 문자열이 여러개가 넘어오면 배열로 변환
+        // 프론트에서 문자열이 여러개가 넘어오면 배열로 변환
         if(type==null || type.isEmpty()){
-            //넘어온 값이 Null 또는 비었을 경우,
+            // 넘어온 값이 널이거나 비어 있으면
             return null;
         }
-        return type.split(" "); // 차후에 front에 form박스 확인하고 조절.
-        // String으로 넘어온 값을 split하여 각 타입-단어를 배열에 꽂아넣음
-
+        return type.split(" "); // 차후에 프론트에 폼박스 확인하고 조절!!!!
+        // 문자열로 넘어온 값일 분할하여 배열에 꼽는다.
     }
 
-    //테스트용 코드를 dto로 만들어 메서드 처리함
-    public Pageable getPageable(String...props){ // String ... props 배열이 몇개 들어올지 모를 때
+    // 테스트용 코드를 dto로 만들어 메서드 처리함!!!
+    public Pageable getPageable(String...props){ // String...props 배열이 몇개가 들어올지 모를때 
         return PageRequest.of(this.page-1, this.size, Sort.by(props).descending());
-        //                      페이지 번호             게시물 수            정렬 기법 (내림차순)
+        //                    페이지번호     게시물 수    정렬기법
     }
 
 

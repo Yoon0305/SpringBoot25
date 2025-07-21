@@ -1,6 +1,7 @@
 package org.mbc.board.dto;
 
-
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -8,22 +9,26 @@ import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
 
+
 @Data
-@Builder // @Builder + AllArgsConstructor + NoArgsConstructor 셋트
-@AllArgsConstructor // 모든 필드 값들 생성자 생성
-@NoArgsConstructor // 기본 생성자
+@Builder
+@AllArgsConstructor
+@NoArgsConstructor
 public class BoardDTO {
 
     private Long bno;
 
+    @NotEmpty
+    @Size(min = 3, max = 100)
     private String title;
 
+    @NotEmpty
     private String content;
 
+    @NotEmpty
     private String writer;
 
     private LocalDateTime regDate;
 
     private LocalDateTime modDate;
-
 }
