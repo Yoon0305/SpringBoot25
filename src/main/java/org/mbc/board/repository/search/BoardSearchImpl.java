@@ -1,9 +1,12 @@
 package org.mbc.board.repository.search;
 
 import com.querydsl.core.BooleanBuilder;
+import com.querydsl.core.types.Projections;
 import com.querydsl.jpa.JPQLQuery;
 import org.mbc.board.domain.Board;
 import org.mbc.board.domain.QBoard;
+import org.mbc.board.domain.QReply;
+import org.mbc.board.dto.BoardListReplyCountDTO;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -125,6 +128,118 @@ public class BoardSearchImpl extends QuerydslRepositorySupport implements BoardS
         //         리턴      검색된결과 board 
         //                          페이징처리용
         //                                    검색된 개수
+    }
+
+    @Override
+    public Page<BoardListReplyCountDTO> searchWithReplyCount(String[] types, String keyword, Pageable pageable) {
+        // 문제점 파악 !! -> 위의 다른 메서드는 Entity를 Generic으로 처리하는데 지금은 dto로 처리함
+        // 이 문제를 해결하기 위해 JPQL의 left조인, inner join을 사용해야 한다.
+        // 게시물과 댓글이 한쪽에만 데이터가 존재하는 상황이 있다.
+        // ex1) 게시물은 있는데 댓글이 없다.-> outer join 으로 처리
+        // ex2) 게시물과 댓글이 있었는데 게시글이 삭제되었다. -> 비활성화 or 같이 삭제하는 방법
+        
+        QBoard board = QBoard.board; //게시글의 객체
+        QReply reply = QReply.reply; //댓글 객체
+        // Q가 붙은 도메인은 QueryDSL로, 동적 쿼리를 담당한다.
+
+        JPQLQuery<Board> query = from(board);
+        // select * from board
+
+        query.leftJoin(reply).on(reply.board.eq(board)); //fk = pk 연결용
+        // leftJoin(연관 테이블).on 조인 조건물 지정
+
+        query.groupBy(board);
+
+        if( (types != null && types.length >0 ) && keyword !=null ){
+            // 제목,내용,이름 값이 있고 검색어가 있으면!!!!
+
+            BooleanBuilder booleanBuilder = new BooleanBuilder(); // 선실행용 ()
+
+            for (String type : types){  // 파라미터로 넘어온 값을 String[] types
+
+                switch (type){
+                    case "t" :
+                        // 제목이면
+                        booleanBuilder.or(board.title.contains(keyword));
+                        break;
+
+                    case "c" :
+                        // 내용이면
+                        booleanBuilder.or(board.content.contains(keyword));
+                        break;
+
+                    case "w" :
+                        // 작성자 이면
+                        booleanBuilder.or(board.writer.contains(keyword));
+                        break;
+                } // 프론트에서 넘어오는 String[]값을 파악하고 적용
+            } // for문 종료
+            query.where(booleanBuilder); //위에서 만든 조건을 적용 where title or content or writer
+        } // if문 종료
+        query.where(board.bno.gt(0L)); // pk를 활용해서 인덱싱 처리용 코드
+        // where (title or content or writer) and bno > 0L
+
+        //JPA에서는 프로젝션(Projection) JPQL 결과를 바로 DTO로 처리하는 기술
+        JPQLQuery<BoardListReplyCountDTO> dtoQuery = query.select(Projections.bean(BoardListReplyCountDTO.class,
+                board.bno,
+                board.title,
+                board.writer,
+                board.regDate,
+                reply.count().as("replyCount")
+                ));
+
+        this.getQuerydsl().applyPagination(pageable, dtoQuery); // 페이징처리용 dto로 변환된 코드가 작용 + 쿼리문
+
+        // Page<t> 클래스는 3가지의 리턴 타입을 만들어 준다.
+
+        List<BoardListReplyCountDTO> dtoList = dtoQuery.fetch(); // 쿼리문 실행
+
+        long count = dtoQuery.fetchCount() ; // 검색된 게시물 수
+
+
+        return new PageImpl<>(dtoList, pageable, count);
+        //                  페이징결과, 페이징파라미터, 갯수
+
+//        Hibernate:
+//        select
+//        b1_0.bno,
+//                b1_0.title,
+//                b1_0.writer,
+//                b1_0.regdate,
+//                count(r1_0.rno)
+//        from
+//        board b1_0
+//        left join
+//        reply r1_0
+//        on r1_0.board_bno=b1_0.bno
+//        where
+//                (
+//                        b1_0.title like ? escape '!'
+//        or b1_0.content like ? escape '!'
+//        or b1_0.writer like ? escape '!'
+//        )
+//        and b1_0.bno>?
+//                group by
+//        b1_0.bno
+//        order by
+//        b1_0.bno desc
+//        limit
+//                ?, ?
+//        Hibernate:
+//        select
+//        count(distinct b1_0.bno)
+//        from
+//        board b1_0
+//        left join
+//        reply r1_0
+//        on r1_0.board_bno=b1_0.bno
+//        where
+//                (
+//                        b1_0.title like ? escape '!'
+//        or b1_0.content like ? escape '!'
+//        or b1_0.writer like ? escape '!'
+//        )
+//        and b1_0.bno>?
     }
 
 
