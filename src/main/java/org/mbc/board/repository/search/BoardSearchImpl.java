@@ -6,6 +6,7 @@ import com.querydsl.jpa.JPQLQuery;
 import org.mbc.board.domain.Board;
 import org.mbc.board.domain.QBoard;
 import org.mbc.board.domain.QReply;
+import org.mbc.board.domain.Reply;
 import org.mbc.board.dto.BoardListReplyCountDTO;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -132,24 +133,23 @@ public class BoardSearchImpl extends QuerydslRepositorySupport implements BoardS
 
     @Override
     public Page<BoardListReplyCountDTO> searchWithReplyCount(String[] types, String keyword, Pageable pageable) {
-        // 문제점 파악 !! -> 위의 다른 메서드는 Entity를 Generic으로 처리하는데 지금은 dto로 처리함
-        // 이 문제를 해결하기 위해 JPQL의 left조인, inner join을 사용해야 한다.
+        // 문제점 파악 !!!  -> 위부분은 엔티티를 제네릭으로 처리하는데 지금은 dto로 처리함
+        // 이문제를 해결하기 위해서 JPQL의 left 조인, inner join을 사용해야 한다.
         // 게시물과 댓글이 한쪽에만 데이터가 존재하는 상황이 있다.
-        // ex1) 게시물은 있는데 댓글이 없다.-> outer join 으로 처리
-        // ex2) 게시물과 댓글이 있었는데 게시글이 삭제되었다. -> 비활성화 or 같이 삭제하는 방법
-        
-        QBoard board = QBoard.board; //게시글의 객체
-        QReply reply = QReply.reply; //댓글 객체
-        // Q가 붙은 도메인은 QueryDSL로, 동적 쿼리를 담당한다.
+        // 게시물은 있는대 댓글이 없다.  -> outer join 을 처리
+        // 게시물과 댓글이 있었는데 게시물이 삭제됨!!! -> 비활성화, 같이 삭제 하는 방법...
 
-        JPQLQuery<Board> query = from(board);
-        // select * from board
+        QBoard board = QBoard.board; // 게시글 객체
+        QReply reply = QReply.reply; // 댓글 객체
+        // Q가 붙는 도메인은 쿼리DSL로 동적쿼리를 담당한다.
 
-        query.leftJoin(reply).on(reply.board.eq(board)); //fk = pk 연결용
-        // leftJoin(연관 테이블).on 조인 조건물 지정
+        JPQLQuery<Board> query = from(board); // select * from board
+        query.leftJoin(reply).on(reply.board.eq(board)); // fk = pk 연결용
+        //    leftJoin(연관테이블).on 조인 조건을 지정
 
-        query.groupBy(board);
+        query.groupBy(board); // board와 연관된 객체를 모아
 
+        //프론트에서 검색폼에 keyword가 비었을 경우도 있고 있을경우도 있다.
         if( (types != null && types.length >0 ) && keyword !=null ){
             // 제목,내용,이름 값이 있고 검색어가 있으면!!!!
 
@@ -179,67 +179,67 @@ public class BoardSearchImpl extends QuerydslRepositorySupport implements BoardS
         query.where(board.bno.gt(0L)); // pk를 활용해서 인덱싱 처리용 코드
         // where (title or content or writer) and bno > 0L
 
-        //JPA에서는 프로젝션(Projection) JPQL 결과를 바로 DTO로 처리하는 기술
-        JPQLQuery<BoardListReplyCountDTO> dtoQuery = query.select(Projections.bean(BoardListReplyCountDTO.class,
-                board.bno,
-                board.title,
-                board.writer,
-                board.regDate,
-                reply.count().as("replyCount")
-                ));
+        // JPA에서는 프로젝션(Projection) JPQL 결과를 바로 DTO로 처리하는 기술
+        JPQLQuery<BoardListReplyCountDTO> dtoQuery = query.select(
+                Projections.bean(   // 엔티티를 dto객체로 변환하는 기술이 내장되어 있다.
+                        BoardListReplyCountDTO.class,   // dto
+                        board.bno,
+                        board.title,
+                        board.writer,
+                        board.regDate,  // entity
+                        reply.count().as("replyCount")  // 댓글의 개수를 replyCount 필드에 넣음
+                        ));
 
-        this.getQuerydsl().applyPagination(pageable, dtoQuery); // 페이징처리용 dto로 변환된 코드가 작용 + 쿼리문
+        // 리턴값을 제공
+        this.getQuerydsl().applyPagination(pageable, dtoQuery); // dto로 변환된 코드가 적용
+        List<BoardListReplyCountDTO> dtolist = dtoQuery.fetch();
 
-        // Page<t> 클래스는 3가지의 리턴 타입을 만들어 준다.
+        long count = dtoQuery.fetchCount();
 
-        List<BoardListReplyCountDTO> dtoList = dtoQuery.fetch(); // 쿼리문 실행
+        return new PageImpl<>(dtolist, pageable, count);
+        //                   페이징결과 , 페이징파라미터, 개수
 
-        long count = dtoQuery.fetchCount() ; // 검색된 게시물 수
-
-
-        return new PageImpl<>(dtoList, pageable, count);
-        //                  페이징결과, 페이징파라미터, 갯수
-
-//        Hibernate:
-//        select
-//        b1_0.bno,
-//                b1_0.title,
-//                b1_0.writer,
-//                b1_0.regdate,
-//                count(r1_0.rno)
-//        from
-//        board b1_0
-//        left join
-//        reply r1_0
-//        on r1_0.board_bno=b1_0.bno
-//        where
-//                (
-//                        b1_0.title like ? escape '!'
-//        or b1_0.content like ? escape '!'
-//        or b1_0.writer like ? escape '!'
-//        )
-//        and b1_0.bno>?
-//                group by
-//        b1_0.bno
-//        order by
-//        b1_0.bno desc
-//        limit
-//                ?, ?
-//        Hibernate:
-//        select
-//        count(distinct b1_0.bno)
-//        from
-//        board b1_0
-//        left join
-//        reply r1_0
-//        on r1_0.board_bno=b1_0.bno
-//        where
-//                (
-//                        b1_0.title like ? escape '!'
-//        or b1_0.content like ? escape '!'
-//        or b1_0.writer like ? escape '!'
-//        )
-//        and b1_0.bno>?
+        //Hibernate:
+        //    select
+        //        b1_0.bno,
+        //        b1_0.title,
+        //        b1_0.writer,
+        //        b1_0.regdate,         board 필드를 출력
+        //        count(r1_0.rno)       댓글테이블의 rno 개수
+        //    from
+        //        board b1_0            board 테이블에
+        //    left join                 left 조인
+        //        reply r1_0
+        //            on r1_0.board_bno=b1_0.bno  on메서드로 조건이 bno와 같은
+        //    where
+        //        (
+        //            b1_0.title like ? escape '!'
+        //            or b1_0.content like ? escape '!'
+        //            or b1_0.writer like ? escape '!'
+        //        )
+        //        and b1_0.bno>?                    pk로 빠른 검색(인덱싱)
+        //    group by
+        //        b1_0.bno                          그룹핑 count 처리
+        //    order by
+        //        b1_0.bno desc                     내림차순
+        //    limit
+        //        ?, ?                               페이징 처리
+        //Hibernate:
+        //    select
+        //        count(distinct b1_0.bno)
+        //    from
+        //        board b1_0
+        //    left join
+        //        reply r1_0
+        //            on r1_0.board_bno=b1_0.bno
+        //    where
+        //        (
+        //            b1_0.title like ? escape '!'
+        //            or b1_0.content like ? escape '!'
+        //            or b1_0.writer like ? escape '!'
+        //        )
+        //        and b1_0.bno>?
+        
     }
 
 
